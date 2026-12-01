@@ -109,7 +109,7 @@ define([
             this.ShapeColor = {Value: 1, Color: 'transparent'};  // value=1 - color is defined (transparent or other), value=0 - color is undefined, render as transparent
             this.BlipFillType = Asc.c_oAscFillBlipType.STRETCH;
             this.GradFillType = Asc.c_oAscFillGradType.GRAD_LINEAR;
-            this.GradColor = { values: [0, 100], colors: ['000000', 'ffffff'], currentIdx: 0};
+            this.GradColor = { values: [0, 100], colors: ['000000', 'ffffff'], transparency: [0, 0], currentIdx: 0};
             this.GradRadialDirectionIdx = 0;
             this.GradLinearDirectionType = 0;
             this.PatternFillType = 0;
@@ -186,6 +186,7 @@ define([
                         var props = new Asc.asc_CShapeProperty();
                         var fill = new Asc.asc_CShapeFill();
                         fill.put_type(Asc.c_oAscFill.FILL_TYPE_GRAD);
+                        fill.put_transparent(255); // gradient fill uses per-stop opacity, no global transparency
                         fill.put_fill( new Asc.asc_CFillGrad());
                         fill.get_fill().put_grad_type(this.GradFillType);
                         if (this.GradFillType == Asc.c_oAscFillGradType.GRAD_LINEAR) {
@@ -195,6 +196,7 @@ define([
                         if (this.OriginalFillType !== Asc.c_oAscFill.FILL_TYPE_GRAD) {
                             this.GradColor.values = [0, 100];
                             this.GradColor.colors = [this.GradColor.colors[0], this.GradColor.colors[this.GradColor.colors.length - 1]];
+                            this.GradColor.transparency = [0, 0];
                             this.GradColor.currentIdx = 0;
                             var HexColor0 = Common.Utils.ThemeColor.getRgbColor(this.GradColor.colors[0]).get_color().get_hex(),
                                 HexColor1 = Common.Utils.ThemeColor.getRgbColor(this.GradColor.colors[1]).get_color().get_hex();
@@ -359,21 +361,40 @@ define([
         },
 
         onNumTransparencyChange: function(field, newValue, oldValue, eOpts){
-            this.sldrTransparency.setValue(field.getNumberValue(), true);
+            var value = field.getNumberValue();
+            this.sldrTransparency.setValue(value, true);
+
+            // In gradient mode the same control edits the selected gradient stop.
+            if (this.OriginalFillType === Asc.c_oAscFill.FILL_TYPE_GRAD) {
+                this._setGradientStopOpacity(value);
+                this.fireEvent('editcomplete', this);
+                return;
+            }
+
             if (this.api)  {
-                var num = field.getNumberValue();
                 var props = new Asc.asc_CShapeProperty();
                 var fill = new Asc.asc_CShapeFill();
-                fill.put_transparent(num * 2.55);
+                fill.put_transparent(value * 2.55);
                 props.put_fill(fill);
                 this.api.ShapeApply(props);
             }
         },
 
         onTransparencyChange: function(field, newValue, oldValue){
-            this._sliderChanged = newValue;
             this.numTransparency.setValue(newValue, true);
 
+            // In gradient mode the same control edits the selected gradient stop.
+            if (this.OriginalFillType === Asc.c_oAscFill.FILL_TYPE_GRAD) {
+                this._setGradientStopOpacity(newValue, true);
+                if (this.api && !this._noApply && this._sendUndoPoint) {
+                    this.api.setStartPointHistory();
+                    this._sendUndoPoint = false;
+                    this.updatesliderGradStop = setInterval(_.bind(this._gradientApplyFunc, this), 100);
+                }
+                return;
+            }
+
+            this._sliderChanged = newValue;
             if (this._sendUndoPoint) {
                 this.api.setStartPointHistory();
                 this._sendUndoPoint = false;
@@ -382,6 +403,19 @@ define([
         },
 
         onTransparencyChangeComplete: function(field, newValue, oldValue){
+            if (this.OriginalFillType === Asc.c_oAscFill.FILL_TYPE_GRAD) {
+                clearInterval(this.updatesliderGradStop);
+                this.numTransparency.setValue(newValue, true);
+                this._setGradientStopOpacity(newValue, true);
+                if (this.api && !this._noApply && !this._sendUndoPoint) {
+                    this.api.setEndPointHistory();
+                    this._gradientApplyFunc();
+                }
+                this._sendUndoPoint = true;
+                this.fireEvent('editcomplete', this);
+                return;
+            }
+
             clearInterval(this.updateslider);
             this._sliderChanged = newValue;
             if (!this._sendUndoPoint) { // start point was added
@@ -392,6 +426,8 @@ define([
         },
 
          _transparencyApplyFunc: function() {
+            if (this.OriginalFillType === Asc.c_oAscFill.FILL_TYPE_GRAD)
+                return;
             if (this._sliderChanged!==undefined) {
                 var props = new Asc.asc_CShapeProperty();
                 var fill = new Asc.asc_CShapeFill();
@@ -434,6 +470,7 @@ define([
                 var props = new Asc.asc_CShapeProperty();
                 var fill = new Asc.asc_CShapeFill();
                 fill.put_type(Asc.c_oAscFill.FILL_TYPE_GRAD);
+                fill.put_transparent(255); // gradient fill uses per-stop opacity, no global transparency
                 fill.put_fill( new Asc.asc_CFillGrad());
                 fill.get_fill().put_grad_type(this.GradFillType);
                 if (this.GradFillType == Asc.c_oAscFillGradType.GRAD_LINEAR) {
@@ -478,6 +515,7 @@ define([
                     var props = new Asc.asc_CShapeProperty();
                     var fill = new Asc.asc_CShapeFill();
                     fill.put_type(Asc.c_oAscFill.FILL_TYPE_GRAD);
+                    fill.put_transparent(255); // gradient fill uses per-stop opacity, no global transparency
                     fill.put_fill( new Asc.asc_CFillGrad());
                     fill.get_fill().put_grad_type(this.GradFillType);
                     fill.get_fill().put_linear_angle(rawData.type * 60000);
@@ -491,21 +529,81 @@ define([
             this.fireEvent('editcomplete', this);
         },
 
+        _getGradientStopTransparency: function(index) {
+            if (!this.GradColor.transparency)
+                this.GradColor.transparency = [];
+            var value = this.GradColor.transparency[index];
+            return (value === undefined || value === null || isNaN(value)) ? 0 : value;
+        },
+
+        // The Fill control is labelled "Opacity" (0% = fully transparent,
+        // 100% = fully opaque), while GradColor.transparency stores the
+        // opposite value.
+        _getGradientStopOpacity: function(index) {
+            return 100 - this._getGradientStopTransparency(index);
+        },
+
+        _getGradientStopCssColor: function(index) {
+            var item = this.GradColor.colors[index];
+            var transparency = this._getGradientStopTransparency(index);
+            var hex = (typeof(item) == 'object' && item) ? item.color : item;
+            hex = String(hex).replace('#', '');
+            if (!transparency)
+                return '#' + hex;
+
+            var color = Common.Utils.ThemeColor.getRgbColor(item);
+            var alpha = Math.round(255 - transparency * 2.55);
+            return 'rgba(' + color.get_r() + ',' + color.get_g() + ',' + color.get_b() + ',' + (alpha / 255).toFixed(3) + ')';
+        },
+
+        _getGradientColors: function() {
+            var me = this;
+            return this.GradColor.colors.map(function(item, index) {
+                var color = Common.Utils.ThemeColor.getRgbColor(item);
+                color.put_a(Math.round(255 - me._getGradientStopTransparency(index) * 2.55));
+                return color;
+            });
+        },
+
+        _updateGradientPreview: function() {
+            var arr = [],
+                scale = (this.GradFillType == Asc.c_oAscFillGradType.GRAD_LINEAR) ? 1 : 0.7;
+            for (var index = 0; index < this.sldrGradient.thumbs.length; index++) {
+                arr.push(this.sldrGradient.getColorValue(index) + ' ' + this.sldrGradient.getValue(index) * scale + '%');
+            }
+            this.btnDirectionRedraw(this.sldrGradient, arr.join(', '));
+        },
+
+        _setGradientStopOpacity: function(opacity, skipApply) {
+            if (isNaN(opacity))
+                return;
+
+            opacity = Math.max(0, Math.min(100, opacity));
+            if (!this.GradColor.transparency)
+                this.GradColor.transparency = [];
+            // Convert the UI opacity to the stored transparency value.
+            this.GradColor.transparency[this.GradColor.currentIdx] = 100 - opacity;
+
+            this.sldrGradient.setColorValue(this._getGradientStopCssColor(this.GradColor.currentIdx), this.GradColor.currentIdx);
+            this._updateGradientPreview();
+            this._sliderChanged = true;
+            if (!skipApply && this.api && !this._noApply)
+                this._gradientApplyFunc();
+        },
+
         onColorsGradientSelect: function(btn, color) {
             this.GradColor.colors[this.GradColor.currentIdx] = color;
-            this.sldrGradient.setColorValue(Common.Utils.String.format('#{0}', (typeof(color) == 'object') ? color.color : color));
+            this.sldrGradient.setColorValue(this._getGradientStopCssColor(this.GradColor.currentIdx), this.GradColor.currentIdx);
+            this._updateGradientPreview();
 
             if (this.api && !this._noApply) {
                 var props = new Asc.asc_CShapeProperty();
                 var fill = new Asc.asc_CShapeFill();
                 fill.put_type(Asc.c_oAscFill.FILL_TYPE_GRAD);
+                fill.put_transparent(255); // gradient fill uses per-stop opacity, no global transparency
                 fill.put_fill( new Asc.asc_CFillGrad());
                 fill.get_fill().put_grad_type(this.GradFillType);
-                var arr = [];
-                this.GradColor.colors.forEach(function(item){
-                    arr.push(Common.Utils.ThemeColor.getRgbColor(item));
-                });
-                fill.get_fill().put_colors(arr);
+                fill.get_fill().put_colors(this._getGradientColors());
 
                 if (this.OriginalFillType !== Asc.c_oAscFill.FILL_TYPE_GRAD) {
                     if (this.GradFillType == Asc.c_oAscFillGradType.GRAD_LINEAR) {
@@ -581,6 +679,7 @@ define([
                 var props = new Asc.asc_CShapeProperty();
                 var fill = new Asc.asc_CShapeFill();
                 fill.put_type(Asc.c_oAscFill.FILL_TYPE_GRAD);
+                fill.put_transparent(255); // gradient fill uses per-stop opacity, no global transparency
                 fill.put_fill( new Asc.asc_CFillGrad());
                 fill.get_fill().put_grad_type(this.GradFillType);
                 var arr = [];
@@ -593,11 +692,7 @@ define([
                     fill.get_fill().put_linear_angle(this.GradLinearDirectionType * 60000);
                     fill.get_fill().put_linear_scale(true);
                 }
-                arr = [];
-                this.GradColor.colors.forEach(function(item){
-                    arr.push(Common.Utils.ThemeColor.getRgbColor(item));
-                });
-                fill.get_fill().put_colors(arr);
+                fill.get_fill().put_colors(this._getGradientColors());
 
                 props.put_fill(fill);
                 this.api.ShapeApply(props);
@@ -866,8 +961,12 @@ define([
                 var fill_type = fill.get_type();
                 var color = null;
                 var transparency = fill.get_transparent();
-                if ( Math.abs(this._state.Transparency-transparency)>0.001 || Math.abs(this.numTransparency.getNumberValue()-transparency)>0.001 ||
-                    (this._state.Transparency===null || transparency===null)&&(this._state.Transparency!==transparency || this.numTransparency.getNumberValue()!==transparency)) {
+                // Gradient fills use the same control for the selected stop; the
+                // gradient branch below keeps it in sync, so don't overwrite it with
+                // the fill-level transparency here.
+                if (fill_type !== Asc.c_oAscFill.FILL_TYPE_GRAD &&
+                    ( Math.abs(this._state.Transparency-transparency)>0.001 || Math.abs(this.numTransparency.getNumberValue()-transparency)>0.001 ||
+                    (this._state.Transparency===null || transparency===null)&&(this._state.Transparency!==transparency || this.numTransparency.getNumberValue()!==transparency))) {
 
                     if (transparency !== undefined) {
                         this.sldrTransparency.setValue((transparency===null) ? 100 : transparency/255*100, true);
@@ -984,7 +1083,9 @@ define([
                     this.sldrGradient.setThumbs(length);
                     if (this.GradColor.colors.length>length) {
                         this.GradColor.colors.splice(length, this.GradColor.colors.length - length);
-                        this.GradColor.values.splice(length, this.GradColor.colors.length - length);
+                        this.GradColor.values.splice(length, this.GradColor.values.length - length);
+                        if (this.GradColor.transparency)
+                            this.GradColor.transparency.splice(length, this.GradColor.transparency.length - length);
                         this.GradColor.currentIdx = 0;
                     }
                     colors && colors.forEach(function(color, index) {
@@ -998,6 +1099,11 @@ define([
                         } else
                             me.GradColor.colors[index] = '000000';
 
+                        var alpha = color ? color.get_a() : 255;
+                        if (isNaN(alpha) || alpha === undefined || alpha === null)
+                            alpha = 255;
+                        me.GradColor.transparency[index] = Math.round(100 - alpha * 100 / 255);
+
                         var position = positions[index];
                         if (position!==null)       {
                             position = position/1000;
@@ -1008,7 +1114,7 @@ define([
                     var arrGrCollors=[];
                     var scale=(this.GradFillType == Asc.c_oAscFillGradType.GRAD_LINEAR)?1:0.7;
                     for (var index=0; index<length; index++) {
-                        me.sldrGradient.setColorValue(Common.Utils.String.format('#{0}', (typeof(me.GradColor.colors[index]) == 'object') ? me.GradColor.colors[index].color : me.GradColor.colors[index]), index);
+                        me.sldrGradient.setColorValue(me._getGradientStopCssColor(index), index);
                         me.sldrGradient.setValue(index, me.GradColor.values[index]);
                         arrGrCollors.push(me.sldrGradient.getColorValue(index)+ ' '+ me.sldrGradient.getValue(index)*scale +'%');
                     }
@@ -1020,6 +1126,8 @@ define([
                     this.sldrGradient.setActiveThumb(me.GradColor.currentIdx);
                     var curValue = me.GradColor.values[me.GradColor.currentIdx];
                     this.spnGradPosition.setValue(Common.UI.isRTL() ? me.sldrGradient.maxValue - curValue : curValue);
+                    this.sldrTransparency.setValue(me._getGradientStopOpacity(me.GradColor.currentIdx), true);
+                    this.numTransparency.setValue(this.sldrTransparency.getValue(), true);
                     this.OriginalFillType = Asc.c_oAscFill.FILL_TYPE_GRAD;
                     this.FGColor = {Value: 1, Color: this.GradColor.colors[0]};
                     this.BGColor = {Value: 1, Color: 'ffffff'};
@@ -1427,31 +1535,40 @@ define([
                 me.colorsGrad.select(color,false);
                 var pos = me.GradColor.values[me.GradColor.currentIdx];
                 me.spnGradPosition.setValue(Common.UI.isRTL() ? me.sldrGradient.maxValue - pos : pos, true);
+                me.sldrTransparency.setValue(me._getGradientStopOpacity(index), true);
+                me.numTransparency.setValue(me.sldrTransparency.getValue(), true);
             });
             this.sldrGradient.on('thumbdblclick', function(cmp){
                 me.btnGradColor.cmpEl.find('button').dropdown('toggle');
             });
             this.sldrGradient.on('sortthumbs', function(cmp, recalc_indexes){
                 var colors = [],
+                    transparency = [],
                     currentIdx;
                 _.each (recalc_indexes, function(recalc_index, index) {
                     colors.push(me.GradColor.colors[recalc_index]);
+                    transparency.push(me._getGradientStopTransparency(recalc_index));
                     if (me.GradColor.currentIdx == recalc_index)
                         currentIdx = index;
                 });
                 me.OriginalFillType = null;
                 me.GradColor.colors = colors;
+                me.GradColor.transparency = transparency;
                 me.GradColor.currentIdx = currentIdx;
             });
             this.sldrGradient.on('addthumb', function(cmp, index, pos){
                 me.GradColor.colors[index] = me.GradColor.colors[me.GradColor.currentIdx];
+                me.GradColor.transparency[index] = me._getGradientStopTransparency(me.GradColor.currentIdx);
                 me.GradColor.currentIdx = index;
                 var color = me.sldrGradient.addNewThumb(index, pos);
                 me.GradColor.colors[me.GradColor.currentIdx] = color;
+                me.sldrGradient.setColorValue(me._getGradientStopCssColor(me.GradColor.currentIdx), me.GradColor.currentIdx);
             });
             this.sldrGradient.on('removethumb', function(cmp, index){
                 me.sldrGradient.removeThumb(index);
                 me.GradColor.values.splice(index, 1);
+                if (me.GradColor.transparency)
+                    me.GradColor.transparency.splice(index, 1);
                 me.sldrGradient.changeGradientStyle();
                 if (_.isUndefined(me.GradColor.currentIdx) || me.GradColor.currentIdx >= me.GradColor.colors.length) {
                     var newIndex = index > 0 ? index - 1 : index;
@@ -2198,6 +2315,7 @@ define([
             this.FillImageContainer.toggleClass('settings-hidden', value !== Asc.c_oAscFill.FILL_TYPE_BLIP);
             this.FillPatternContainer.toggleClass('settings-hidden', value !== Asc.c_oAscFill.FILL_TYPE_PATT);
             this.FillGradientContainer.toggleClass('settings-hidden', value !== Asc.c_oAscFill.FILL_TYPE_GRAD);
+            // Gradient fills reuse the global transparency control for the selected stop.
             this.TransparencyContainer.toggleClass('settings-hidden', (value === Asc.c_oAscFill.FILL_TYPE_NOFILL || value === null));
             this.fireEvent('updatescroller', this);
         },
@@ -2257,6 +2375,7 @@ define([
                 var props = new Asc.asc_CShapeProperty();
                 var fill = new Asc.asc_CShapeFill();
                 fill.put_type(Asc.c_oAscFill.FILL_TYPE_GRAD);
+                fill.put_transparent(255); // gradient fill uses per-stop opacity, no global transparency
                 fill.put_fill( new Asc.asc_CFillGrad());
                 fill.get_fill().put_grad_type(this.GradFillType);
                 var arr = [];
@@ -2281,9 +2400,11 @@ define([
             var pos = (this.GradColor.values[curIndex] + this.GradColor.values[curIndex < this.GradColor.colors.length - 1 ? curIndex + 1 : curIndex - 1]) / 2;
 
             this.GradColor.colors[this.GradColor.colors.length] = this.GradColor.colors[curIndex];
+            this.GradColor.transparency[this.GradColor.colors.length - 1] = this._getGradientStopTransparency(curIndex);
             this.GradColor.currentIdx = this.GradColor.colors.length - 1;
             var color = this.sldrGradient.addNewThumb(undefined, pos, curIndex);
             this.GradColor.colors[this.GradColor.currentIdx] = color;
+            this.sldrGradient.setColorValue(this._getGradientStopCssColor(this.GradColor.currentIdx), this.GradColor.currentIdx);
 
             this.sldrGradient.trigger('change', this.sldrGradient);
             this.sldrGradient.trigger('changecomplete', this.sldrGradient);
@@ -2293,6 +2414,8 @@ define([
             if (this.GradColor.values.length < 3) return;
             var index = this.GradColor.currentIdx;
             this.GradColor.values.splice(this.GradColor.currentIdx, 1);
+            if (this.GradColor.transparency)
+                this.GradColor.transparency.splice(this.GradColor.currentIdx, 1);
             this.sldrGradient.removeThumb(this.GradColor.currentIdx);
             if (_.isUndefined(this.GradColor.currentIdx) || this.GradColor.currentIdx >= this.GradColor.colors.length) {
                 var newIndex = index > 0 ? index - 1 : index;
@@ -2309,6 +2432,7 @@ define([
                 var props = new Asc.asc_CShapeProperty();
                 var fill = new Asc.asc_CShapeFill();
                 fill.put_type(Asc.c_oAscFill.FILL_TYPE_GRAD);
+                fill.put_transparent(255); // gradient fill uses per-stop opacity, no global transparency
                 fill.put_fill( new Asc.asc_CFillGrad());
                 fill.get_fill().put_grad_type(this.GradFillType);
                 fill.get_fill().put_linear_angle(field.getNumberValue() * 60000);
