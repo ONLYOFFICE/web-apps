@@ -4,7 +4,7 @@
   "Common.CommandSearchText.off": "Off",
   "Common.CommandSearchText.on": "On",
   "Common.CommandSearchText.readOnly": "Editing is unavailable",
-  "Common.CommandSearchText.results": "%1 results",
+  "Common.CommandSearchText.results": "Results (%1)",
   "Common.CommandSearchText.title": "Search commands",
   "Common.CommandSearchText.unavailable": "Unavailable for this selection",
   "Common.Controllers.ChartTab.menuCapOpen": "Open",

@@ -298,7 +298,7 @@ define([
                 action: 'command-search',
                 caption: this.btnCommandSearch,
                 canFocused: false,
-                iconCls: 'menu__icon btn-search'
+                iconCls: 'menu__icon btn-menu-search'
             });
 
             this.miHelp = new Common.UI.MenuItem({
@@ -427,6 +427,7 @@ define([
             }
 
             if (!this.mode) return;
+            this.miCommandSearch.setVisible(!this.mode.isPDFForm);
 
             // 1: Back button
             var isVisible = Common.UI.LayoutManager.isElementVisible('toolbar-file-close');

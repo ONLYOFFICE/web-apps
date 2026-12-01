@@ -5,11 +5,15 @@ define(['common/main/lib/component/CommandSearch', 'common/main/lib/view/Command
     function attach(main, provider) {
         var api = main.api, doc = main.document, alive = true;
         var labels = _.extend({
-            title: 'Search commands', results: '%1 results', empty: 'No matching commands',
+            title: 'Search commands', results: 'Results (%1)', empty: 'No matching commands',
             on: 'On', off: 'Off', mixed: 'Mixed', unavailable: 'Unavailable for this selection',
             readOnly: 'Editing is unavailable', activeCell: '%1 (active cell)'
         }, Common.CommandSearchText);
         var registry = new Search.Registry(), dialog = new Dialog(registry, labels);
+
+        var selectionVersion = 0;
+        function selectionChanged() { selectionVersion++; }
+        if (provider.selectionEvent) api.asc_registerCallback(provider.selectionEvent, selectionChanged);
 
         function current() {
             return alive && main.api === api && main.document === doc && !main.isFrameClosed;
@@ -32,9 +36,9 @@ define(['common/main/lib/component/CommandSearch', 'common/main/lib/view/Command
         });
         function open() {
             if (dialog.el.open || blocked() || document.querySelector('dialog[open]')) return false;
-            var selection = provider.selection(api), previous = document.activeElement, editable = !readOnly();
+            var version = selectionVersion, selection = provider.selection(api), previous = document.activeElement, editable = !readOnly();
             dialog.show({
-                valid: () => !blocked() && editable === !readOnly() && provider.selection(api) === selection,
+                valid: () => !blocked() && version === selectionVersion && editable === !readOnly() && provider.selection(api) === selection,
                 restore: function () {
                     if (blocked()) return;
                     api.asc_enableKeyEvents(true);
@@ -62,6 +66,7 @@ define(['common/main/lib/component/CommandSearch', 'common/main/lib/view/Command
             }
             alive = false;
             unregister();
+            if (provider.selectionEvent) api.asc_unregisterCallback(provider.selectionEvent, selectionChanged);
             dialog.remove();
             window.removeEventListener('keydown', keydown, true);
             window.removeEventListener('pagehide', pagehide);

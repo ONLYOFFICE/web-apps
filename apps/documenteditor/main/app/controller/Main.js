@@ -540,7 +540,10 @@ define([
             },
 
             loadDocument: function(data) {
-                if (this.commandSearch) { this.commandSearch.dispose(); this.commandSearch = null; }
+                if (this.commandSearch) {
+                    this.commandSearch.dispose();
+                    this.commandSearch = null;
+                }
                 this.permissions = {};
                 this.document = data.doc;
 
@@ -1302,7 +1305,8 @@ define([
             },
 
             onDocumentContentReady: function() {
-                if (!this.commandSearch) this.commandSearch = CommandSearch.attach(this, searchCommands);
+                if (!this.commandSearch && !this.appOptions.isPDFForm)
+                    this.commandSearch = CommandSearch.attach(this, searchCommands);
                 if (this._isDocReady)
                     return;
 

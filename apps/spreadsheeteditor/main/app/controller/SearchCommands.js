@@ -44,5 +44,5 @@ define(['common/main/lib/component/CommandItems'], function (Items) {
         return JSON.stringify([api.asc_getActiveWorksheetIndex(), api.asc_getActiveRangeStr(),
             api.asc_getActiveRangeStr(undefined, true), api.asc_getCellInfo().asc_getSelectionType()]);
     }
-    return {commands, selection};
+    return {commands, selection, selectionEvent: 'asc_onSelectionNameChanged'};
 });
