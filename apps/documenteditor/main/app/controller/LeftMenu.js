@@ -261,6 +261,11 @@ define([
                 else this.clickSaveAsFormat(undefined, undefined, true);
                 break;
             case 'print': this.api.asc_Print(new Asc.asc_CDownloadOptions(null, Common.Utils.isChrome || Common.Utils.isOpera || Common.Utils.isGecko && Common.Utils.firefoxVersion>86)); break;
+            case 'command-search':
+                menu.hide();
+                var search = this.getApplication().getController('Main').commandSearch;
+                if (search) search.open();
+                return;
             case 'exit': Common.NotificationCenter.trigger('goback'); break;
             case 'edit':
                 this.getApplication().getController('Statusbar').setStatusCaption(this.requestEditRightsText);

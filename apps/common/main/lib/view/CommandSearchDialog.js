@@ -71,6 +71,8 @@ define(['underscore', 'common/main/lib/component/CommandSearch'], function (_, S
             title.textContent = command.label;
             detail.textContent = command.disabled || (command.checked === undefined ? '' :
                 command.checked === 'mixed' ? this.labels.mixed : command.checked ? this.labels.on : this.labels.off);
+            if (!command.disabled && command.activeCell && command.checked !== undefined)
+                detail.textContent = this.labels.activeCell.replace('%1', detail.textContent);
             row.append(title, detail);
             this.list.appendChild(row);
         });

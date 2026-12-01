@@ -2438,7 +2438,16 @@ define([], function () {
         };
 
         dh.fillMenuProps = function(cellinfo, showMenu, event){
+            this.prepareEditMenu(cellinfo, showMenu, menu => this.showPopupMenu(menu, {}, event));
+        };
+
+        dh.prepareEditMenu = function(cellinfo, showMenu, present){
             if (!cellinfo) return;
+            var menu;
+            function ready(value) {
+                menu = value;
+                if (showMenu && present) present(menu);
+            }
             var iscellmenu, isrowmenu, iscolmenu, isallmenu, ischartmenu, isimagemenu, istextshapemenu, isshapemenu, istextchartmenu, isimageonly, isslicermenu,
                 documentHolder      = this.documentHolder,
                 seltype             = cellinfo.asc_getSelectionType(),
@@ -2468,7 +2477,7 @@ define([], function () {
 
             if (this.api.asc_getHeaderFooterMode()) {
                 if (!documentHolder.copyPasteMenu || !showMenu && !documentHolder.copyPasteMenu.isVisible()) return;
-                if (showMenu) this.showPopupMenu(documentHolder.copyPasteMenu, {}, event);
+                ready(documentHolder.copyPasteMenu);
             } else if (isimagemenu || isshapemenu || ischartmenu) {
                 if (!documentHolder.imgMenu || !showMenu && !documentHolder.imgMenu.isVisible()) return;
 
@@ -2609,7 +2618,7 @@ define([], function () {
                 documentHolder.menuImgConvertToShape.setVisible(canConvert);
                 canConvert && documentHolder.menuImgConvertToShape.setDisabled(isObjLocked);
 
-                if (showMenu) this.showPopupMenu(documentHolder.imgMenu, {}, event);
+                ready(documentHolder.imgMenu);
                 documentHolder.mnuShapeSeparator.setVisible(documentHolder.mnuShapeAdvanced.isVisible() || documentHolder.mnuChartEdit.isVisible() || documentHolder.mnuImgAdvanced.isVisible());
                 documentHolder.mnuSlicerSeparator.setVisible(documentHolder.mnuSlicerAdvanced.isVisible());
                 if (isInSign) {
@@ -2766,7 +2775,7 @@ define([], function () {
                     documentHolder.menuParagraphEquation.menu.items[8].setCaption(isEqToolbarHide ? documentHolder.showEqToolbar : documentHolder.hideEqToolbar);
                 }
 
-                if (showMenu) this.showPopupMenu(documentHolder.textInShapeMenu, {}, event);
+                ready(documentHolder.textInShapeMenu);
 
                 documentHolder.menuParagraphBullets.setDisabled(isSmartArt || isSmartArtInternal);
             } else if (!this.permissions.isEditMailMerge && !this.permissions.isEditDiagram && !this.permissions.isEditOle ||
@@ -2972,7 +2981,7 @@ define([], function () {
                     documentHolder.mnuPivotFilter.setDisabled(isPivotLocked || this._state.wsLock);
                 }
 
-                if (showMenu) this.showPopupMenu(documentHolder.ssMenu, {}, event);
+                ready(documentHolder.ssMenu);
 
                 documentHolder.pmiFunctionSeparator.setVisible(documentHolder.pmiInsFunction.isVisible() || documentHolder.menuAddHyperlink.isVisible() || documentHolder.menuHyperlink.isVisible() ||
                     isrowmenu || iscolmenu || isallmenu);
@@ -2993,8 +3002,9 @@ define([], function () {
                 documentHolder.menuParagraphBullets.setVisible(false);
                 documentHolder.textInShapeMenu.items[3].setVisible(false);
                 documentHolder.pmiTextCopy.setDisabled(false);
-                if (showMenu) this.showPopupMenu(documentHolder.textInShapeMenu, {}, event);
+                ready(documentHolder.textInShapeMenu);
             }
+            return menu;
         };
 
         dh.fillViewMenuProps = function(cellinfo, showMenu, event){

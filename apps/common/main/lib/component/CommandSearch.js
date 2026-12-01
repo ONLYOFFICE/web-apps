@@ -4,7 +4,7 @@ define(function () {
 
     function words(value) {
         return value.normalize('NFKD').replace(/(\p{L})\(s\)/giu, '$1')
-            .replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+            .replace(/\b(rows|columns)\b/gi, term => term.slice(0, -1)).replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
     }
 
     function search(commands, query) {
@@ -31,7 +31,7 @@ define(function () {
     function isShortcut(event) {
         return event.altKey && !event.ctrlKey && !event.metaKey && !event.isComposing &&
             event.keyCode !== 229 && !event.getModifierState('AltGraph') &&
-            (event.key === '/' || (!event.shiftKey && event.code === 'Slash'));
+            (event.key === '/' || (event.key === 'Unidentified' && event.code === 'Slash' && !event.shiftKey));
     }
 
     // Providers read the current editor state. Never keep an old execute closure.

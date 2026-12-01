@@ -262,6 +262,14 @@ define([
                 iconCls: 'menu__icon btn-settings'
             });
 
+            this.miCommandSearch = new Common.UI.MenuItem({
+                el: $markup.elementById('#fm-btn-command-search'),
+                action: 'command-search',
+                caption: this.btnCommandSearch,
+                canFocused: false,
+                iconCls: 'menu__icon btn-search'
+            });
+
             this.miHelp = new Common.UI.MenuItem({
                 el      : $markup.elementById('#fm-btn-help'),
                 action  : 'help',
@@ -324,6 +332,7 @@ define([
                 this.miAccess,
                 this.miHistory,
                 this.miSettings,
+                this.miCommandSearch,
                 this.miHelp,
                 this.miBack,
                 this.miSuggest
@@ -720,6 +729,7 @@ define([
         btnCreateNewCaption     : 'Create New',
         btnRecentFilesCaption   : 'Open Recent...',
         btnPrintCaption         : 'Print',
+        btnCommandSearch        : 'Search commands…',
         btnHelpCaption          : 'Help...',
         btnReturnCaption        : 'Back to Document',
         btnToEditCaption        : 'Edit Document',

@@ -291,6 +291,11 @@ define([
                 Common.NotificationCenter.trigger('export:to', this.leftMenu, Asc.c_oAscFileType.PDF);
                 break;
             case 'print': Common.NotificationCenter.trigger('print', this.leftMenu); break;
+            case 'command-search':
+                menu.hide();
+                var search = this.getApplication().getController('Main').commandSearch;
+                if (search) search.open();
+                return;
             case 'exit': Common.NotificationCenter.trigger('goback'); break;
             case 'edit':
                 this.getApplication().getController('Statusbar').setStatusCaption(this.requestEditRightsText);

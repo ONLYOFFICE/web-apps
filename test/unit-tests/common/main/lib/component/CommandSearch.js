@@ -17,16 +17,23 @@ define(['common/main/lib/component/CommandSearch', 'common/main/lib/view/Command
             equal(Search.isShortcut({...event, isComposing: true}), false);
             equal(Search.isShortcut({...event, getModifierState: () => true}), false);
             equal(Search.isShortcut({...event, ctrlKey: true}), false);
+            equal(Search.isShortcut({...event, key: ':', code: 'Slash', shiftKey: false}), false);
         });
         it('rechecks the provider and selection before execution and releases providers', function () {
             var state = {valid: true, locked: false}, calls = 0, registry = new Search.Registry();
             var unregister = registry.register(() => [{id: 'x', label: 'Action', disabled: state.locked,
                 run: () => calls++}]);
             var dlg = new Dialog(registry, {title: 'Search', results: '%1', unavailable: 'Unavailable'});
+            var previous = document.createElement('button');
+            document.body.append(previous);
+            previous.focus();
             try {
-                var session = {valid: () => state.valid, restore: () => {}};
+                var session = {valid: () => state.valid, restore: () => previous.focus()};
                 dlg.show(session);
-                equal(document.activeElement, dlg.input);
+                if (document.activeElement !== dlg.input) throw Error('Search did not take focus');
+                dlg.close(true);
+                if (document.activeElement !== previous) throw Error('Focus did not return');
+                dlg.show(session);
                 equal(dlg.input.getAttribute('aria-activedescendant'), dlg.list.firstChild.id);
                 state.locked = true;
                 dlg.execute();
@@ -38,7 +45,7 @@ define(['common/main/lib/component/CommandSearch', 'common/main/lib/view/Command
                 equal(dlg.el.open, false);
                 unregister();
                 equal(registry.commands(), []);
-            } finally { dlg.remove(); }
+            } finally { dlg.remove(); previous.remove(); }
         });
     });
 });
