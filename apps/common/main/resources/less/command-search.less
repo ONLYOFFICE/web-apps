@@ -1,0 +1,18 @@
+.command-search-dialog {
+    box-sizing: border-box;
+    width: 460px;
+    max-width: 94vw;
+    padding: 8px;
+    border: 1px solid @border-regular-control;
+    border-radius: @border-radius-window;
+    background: @background-normal;
+    color: @text-normal;
+    font: inherit;
+    input { width: 100%; color: inherit; background: @background-normal; padding: 6px; border: 1px solid @border-regular-control; }
+    [role=listbox] { overflow: auto; max-height: min(55vh, 400px); }
+    [role=option] { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; cursor: pointer; }
+    [aria-selected=true] { background: @highlight-button-pressed; color: @text-normal-pressed; }
+    [aria-disabled=true], [role=status] { color: @text-secondary; }
+    [role=status] { padding: 5px 8px 0; }
+    &::backdrop { background: @background-scrim; }
+}

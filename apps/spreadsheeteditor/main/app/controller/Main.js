@@ -42,6 +42,8 @@
  */
 
 define([
+    'common/main/lib/controller/CommandSearch',
+    'spreadsheeteditor/main/app/controller/SearchCommands',
     'core',
     'irregularstack',
     'common/main/lib/component/Window',
@@ -64,7 +66,7 @@ define([
     'common/main/lib/controller/LaunchController',
     'common/main/lib/view/OpenDialog',
     'common/main/lib/view/UserNameDialog',
-], function () {
+], function (CommandSearch, searchCommands) {
     'use strict';
 
     SSE.Controllers.Main = Backbone.Controller.extend(_.extend((function() {
@@ -567,6 +569,10 @@ define([
             },
 
             loadDocument: function(data) {
+                if (this.commandSearch) {
+                    this.commandSearch.dispose();
+                    this.commandSearch = null;
+                }
                 this.appOptions.spreadsheet = data.doc;
                 this.permissions = {};
                 var docInfo = {};
@@ -990,6 +996,8 @@ define([
             },
 
             onDocumentContentReady: function() {
+                if (!this.commandSearch && !(this.appOptions.isEditDiagram || this.appOptions.isEditMailMerge || this.appOptions.isEditOle))
+                    this.commandSearch = CommandSearch.attach(this, searchCommands);
                 if (this._isDocReady)
                     return;
 

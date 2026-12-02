@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Command search component tests</title>
+<link rel="stylesheet" href="../../../build/node_modules/mocha/mocha.css">
+<div id="mocha"></div>
+<script src="../../../build/node_modules/mocha/mocha.js"></script>
+<script src="../../../vendor/requirejs/require.js"></script>
+<script>
+mocha.setup('bdd');
+require.config({baseUrl: '../../../apps', paths: {underscore: '../vendor/underscore/underscore-umd'}});
+require(['../test/unit-tests/common/main/lib/component/CommandSearch'], function () {
+    mocha.run(function (failures) { document.body.dataset.failures = failures; });
+});
+</script>

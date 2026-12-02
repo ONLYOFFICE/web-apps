@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Command search test</title>
+<style>html,body {margin:0;height:100%}</style>
+<div id="holder"></div>
+<script src="/web-apps/apps/api/documents/api.js"></script>
+<script>
+const query = new URLSearchParams(location.search);
+const file = query.get('file'), ext = file.split('.').pop();
+window.errors = [];
+window.files = [];
+window.editor = new DocsAPI.DocEditor('holder', {
+    documentType: ext === 'docx' ? 'word' : 'cell',
+    document: {title: file, fileType: ext, key: query.get('key'),
+        permissions: {edit: query.get('mode') !== 'view'},
+        url: 'http://127.0.0.1/command-search-test/' + file},
+    editorConfig: {mode: query.get('mode'), lang: query.get('lang'), user: {id:'tester', name:'Example'},
+        customization: {compactToolbar: true, anonymous:{request:false}},
+        callbackUrl:'http://127.0.0.1/command-search-test/callback'},
+    events: {onDocumentReady: () => window.ready = true, onDownloadAs: e => files.push(e.data.url),
+        onError: e => errors.push(e.data)}
+});
+</script>
