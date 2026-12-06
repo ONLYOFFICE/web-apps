@@ -1822,6 +1822,11 @@ define([], function () {
                 value : 'paste'
             });
 
+            me.menuParaPasteText = new Common.UI.MenuItem({
+                iconCls: 'menu__icon btn-paste',
+                caption : me.txtKeepTextOnly
+            });
+
             me.menuParaCut = new Common.UI.MenuItem({
                 iconCls: 'menu__icon btn-cut',
                 caption : me.textCut,
@@ -1979,6 +1984,8 @@ define([], function () {
                     me.menuParaCopy.setDisabled(!cancopy);
                     me.menuParaCut.setDisabled(disabled || !cancopy);
                     me.menuParaPaste.setDisabled(disabled);
+                    me.menuParaPasteText.setVisible(me.mode.isDesktopApp);
+                    me.menuParaPasteText.setDisabled(disabled);
 
                     // spellCheck
                     var spell = (value.spellProps!==undefined && value.spellProps.value.get_Checked()===false);
@@ -2006,9 +2013,9 @@ define([], function () {
                     //equation menu
                     var eqlen = 0;
                     if (isEquation) {
-                        eqlen = me.addEquationMenu(me.textMenu, 12);
+                        eqlen = me.addEquationMenu(me.textMenu, 13);
                     } else
-                        me.clearEquationMenu(me.textMenu, 12);
+                        me.clearEquationMenu(me.textMenu, 13);
                     menuEquationSeparator.setVisible(isEquation && eqlen>0);
 
                     me.menuParagraphEquation.setVisible(isEquation);
@@ -2035,6 +2042,7 @@ define([], function () {
                     me.menuParaCut,
                     me.menuParaCopy,
                     me.menuParaPaste,
+                    me.menuParaPasteText,
                     menuEquationSeparator,
                     { caption: '--' },
                     me.menuParagraphVAlign,

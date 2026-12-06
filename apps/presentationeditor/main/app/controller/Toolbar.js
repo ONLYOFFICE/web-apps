@@ -359,7 +359,10 @@ define([
                     return;
                 }
 
-                this.toolbar.fireEvent('paste:options', [toolbar.btnPaste, this.api]);
+                var documentHolder = this.getApplication().getController('DocumentHolder');
+                this.toolbar.fireEvent('paste:options', [
+                    toolbar.btnPaste, this.api, false, _.bind(documentHolder.onPasteTextOnly, documentHolder)
+                ]);
             }, this));
             toolbar.btnCut.on('click',                                  _.bind(this.onCopyPaste, this, 'cut'));
             toolbar.btnSelectAll.on('click',                            _.bind(this.onSelectAll, this));
