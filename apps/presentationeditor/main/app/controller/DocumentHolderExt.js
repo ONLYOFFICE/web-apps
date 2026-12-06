@@ -193,6 +193,7 @@ define([], function () {
             view.menuSlidePaste.on('click', _.bind(me.onCutCopyPaste, me));
             view.menuParaCopy.on('click', _.bind(me.onCutCopyPaste, me));
             view.menuParaPaste.on('click', _.bind(me.onCutCopyPaste, me));
+            view.menuParaPasteText.on('click', _.bind(me.onPasteTextOnly, me));
             view.menuParaCut.on('click', _.bind(me.onCutCopyPaste, me));
             view.menuImgCopy.on('click', _.bind(me.onCutCopyPaste, me));
             view.menuImgPaste.on('click', _.bind(me.onCutCopyPaste, me));
@@ -1664,6 +1665,21 @@ define([], function () {
                     this.api.asc_startEditCurrentOleObject();
                 }
             }
+        };
+
+        dh.onPasteTextOnly = function() {
+            if (!this.api) return;
+
+            // Use the native desktop paste filter for both menus.
+            AscCommon.isDisableRawPaste = true;
+            if (this.api.Paste()) {
+                window.setTimeout(function() {
+                    delete AscCommon.isDisableRawPaste;
+                }, 50);
+            } else {
+                delete AscCommon.isDisableRawPaste;
+            }
+            this.editComplete();
         };
 
         dh.onCutCopyPaste = function(item, e) {

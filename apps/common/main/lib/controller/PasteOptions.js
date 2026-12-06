@@ -77,11 +77,12 @@ define([
             return this;
         },
 
-        onBtnPasteOptionsClick: function (btn, api, isSSE) {
+        onBtnPasteOptionsClick: function (btn, api, isSSE, onPasteTextOnly) {
             Common.UI.TooltipManager.closeTip('pasteOptions');
             this.api = api;
             this.btn = btn;
             this.isSSE = isSSE;
+            this.onPasteTextOnly = onPasteTextOnly;
             var me = this;
             var menu = btn.menu;
             if (menu && menu.items && menu.items.length > 0) {
@@ -91,8 +92,22 @@ define([
                 }
             }
 
+            if (onPasteTextOnly) {
+                // Desktop can paste plain text even when clipboard preview is unavailable.
+                var keepTextOnly = Asc.c_oSpecialPasteProps.keepTextOnly;
+                this.initSpecialPasteEvents();
+                menu.addItem(new Common.UI.MenuItem({
+                    caption: this.txtKeepTextOnly + ' (' + this.hkSpecPaste[keepTextOnly] + ')',
+                    iconCls: 'menu__icon btn-paste',
+                    value: keepTextOnly
+                }).on('click', _.bind(this.onSpecialPasteItemClick, this)));
+                menu.show();
+            }
+
             this.api.asc_getPasteOptions(function (options) {
-                me.handlePasteOptions(options)
+                if (onPasteTextOnly && (!options || !menu.isVisible() || me.onPasteTextOnly !== onPasteTextOnly))
+                    return;
+                me.handlePasteOptions(options);
             });
         },
 
@@ -130,6 +145,7 @@ define([
                 me._arrSpecialPaste[Asc.c_oSpecialPasteProps.destinationFormattingLink] = me.txtDestLink;
                 me._arrSpecialPaste[Asc.c_oSpecialPasteProps.picture] = me.txtPastePicture;
                 me._arrSpecialPaste[Asc.c_oSpecialPasteProps.destinationFormatting] = me.txtPasteDestFormat;
+                var documentHolder = me.getApplication().getController('DocumentHolder').documentHolder;
                 me._arrSpecialPaste[Asc.c_oSpecialPasteProps.uniteList] = documentHolder.txtUniteList;
                 me._arrSpecialPaste[Asc.c_oSpecialPasteProps.doNotUniteList] = documentHolder.txtDoNotUniteList;
             } else {
@@ -169,6 +185,8 @@ define([
                 }
 
                 _.each(pasteItems, function(menuItem, index) {
+                    if (me.onPasteTextOnly && menuItem === Asc.c_oSpecialPasteProps.keepTextOnly)
+                        return;
                     if (me._arrSpecialPaste[menuItem]) {
                         var mnu = new Common.UI.MenuItem({
                             caption: !me.isSSE ? me._arrSpecialPaste[menuItem] + ' (' + me.hkSpecPaste[menuItem] + ')' : 
@@ -244,7 +262,8 @@ define([
                     }
                 }
 
-                menu.show();
+                if (!me.onPasteTextOnly)
+                    menu.show();
             }
         },
 
@@ -339,7 +358,10 @@ define([
 
             if (this.api) {
                 var menu = this.btn.menu;
-                if (!this.isSSE) {
+                if (this.onPasteTextOnly && item.value === Asc.c_oSpecialPasteProps.keepTextOnly) {
+                    menu.hide();
+                    this.onPasteTextOnly();
+                } else if (!this.isSSE) {
                     this.api.asc_SpecialPaste(item.value, true);
                     setTimeout(function(){
                         menu.hide();
