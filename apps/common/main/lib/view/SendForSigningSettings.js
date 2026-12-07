@@ -225,7 +225,7 @@ define([
                             '<div class="role-item-dashes"></div>' +
                         '</div>' +
                         '<div class="role-item-content">' +
-                            '<div class="role-item-label">' + role.get('name') + '</div>' +
+                            '<div class="role-item-label">' + Common.Utils.String.htmlEncode(role.get('name')) + '</div>' +
                             '<div class="role-item-user-cmb"></div>' +
                         '</div>' +
                     '</div>'
