@@ -203,12 +203,12 @@ define([
                         '</div>' +
                         '<div class="progress-item-content">' +
                             '<div class="progress-item-header">' +
-                                '<div class="progress-item-label"><%= item.name %></div>' +
+                                '<div class="progress-item-label"><%= Common.Utils.String.htmlEncode(item.name) %></div>' +
                                 '<% if (item.status == "done") { %>' +
                                     '<div class="progress-item-check"></div>' +
                                 '<% } %>' +
                             '</div>' +
-                            '<div class="progress-item-name"><%= item.user.name %></div>' +
+                            '<div class="progress-item-name"><%= Common.Utils.String.htmlEncode(item.user.name) %></div>' +
                             '<% if (item.status == "done") { %>' +
                                 '<div class="progress-item-footer">' +
                                     '<div class="progress-item-description"><%= scope.txtDocumentIsSigned %></div>' +
