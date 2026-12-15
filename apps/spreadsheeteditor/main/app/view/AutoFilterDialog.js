@@ -1203,7 +1203,8 @@ define([], function () {
                 items           : [],
                 resizable       : true,
                 minwidth        : 450,
-                minheight       : 277
+                minheight       : 277,
+                keydowncallback : function(e) { return t.onDialogKeyDown(e); }
             }, options);
 
             this.template   =   options.template || [
@@ -2695,6 +2696,88 @@ define([], function () {
                     this.configTo.asc_getFilterObj().asc_setType(Asc.c_oAscAutoFilterTypes.Filters);
                     this.api.asc_applyAutoFilter(this.configTo);
                 }
+            }
+        },
+
+        // Keyboard: Tab cycles search box -> list of values -> menu -> search box (Shift+Tab backwards),
+        // Up/Down/Enter/Right/Left work in the menu, "C" clears the column's filter outside the search box.
+        onDialogKeyDown: function(e) {
+            if (e.ctrlKey || e.altKey || e.metaKey) return false;
+            var target = e.target,
+                inInput = this.input && $.contains(this.input.$el[0], target),
+                inList = this.cellsList && $.contains(this.cellsList.$el[0], target),
+                inMenu = this.filtersMenu && $.contains(this.filtersMenu.cmpEl[0], target),
+                $ul = inMenu ? $(target).closest('ul') : null,
+                inSubmenu = inMenu && $ul.closest('li.dropdown-submenu', this.filtersMenu.cmpEl).length > 0,
+                key = e.keyCode;
+
+            if (key === Common.UI.Keys.TAB) {
+                var order = ['input', 'list', 'menu'],
+                    from = inInput ? 0 : (inList ? 1 : (inMenu ? 2 : -1)),
+                    to = (from < 0) ? (e.shiftKey ? 2 : 0) : (from + (e.shiftKey ? 2 : 1)) % 3;
+                this.focusPart(order[to]);
+                e.preventDefault();
+                return true;
+            }
+            if (inInput && key === Common.UI.Keys.DOWN) {
+                this.focusPart('list');
+                e.preventDefault();
+                return true;
+            }
+            if ((inList || inMenu) && !e.shiftKey && key === 67 /* C */) {
+                if (this.miClear.isVisible() && !this.miClear.isDisabled())
+                    this.onClear();
+                e.preventDefault();
+                return true;
+            }
+            if (inMenu) {
+                var $li = $(target).closest('li'),
+                    $items = $ul.find('> li:not(.divider):not(.disabled):visible > a'),
+                    index = $items.index($li.find('> a'));
+                if (key === Common.UI.Keys.UP || key === Common.UI.Keys.DOWN) {
+                    var next = (index < 0) ? 0 : (index + (key === Common.UI.Keys.DOWN ? 1 : $items.length - 1)) % $items.length;
+                    $items.eq(next).focus();
+                    e.preventDefault();
+                    return true;
+                }
+                if ((key === Common.UI.Keys.RETURN || key === Common.UI.Keys.RIGHT) && $li.hasClass('dropdown-submenu')) {
+                    $li.find('> a').click();
+                    _.delay(function() {
+                        $li.find('> ul > li:not(.divider):not(.disabled):visible > a').first().focus();
+                    }, 250);
+                    e.preventDefault();
+                    return true;
+                }
+                if (key === Common.UI.Keys.RETURN) {
+                    $li.find('> a').click();
+                    e.preventDefault();
+                    return true;
+                }
+                if (inSubmenu && (key === Common.UI.Keys.LEFT || key === Common.UI.Keys.ESC)) {
+                    var $parent = $ul.closest('li.dropdown-submenu');
+                    $parent.removeClass('over');
+                    $parent.find('> a').focus();
+                    e.preventDefault();
+                    return true;
+                }
+            }
+            return false;
+        },
+
+        focusPart: function(part) {
+            if (part === 'input') {
+                this.input.focus();
+            } else if (part === 'list') {
+                this.cellsList.focus();
+                if (!this.cellsList.getSelectedRec() && this.cells.length) {
+                    var rec = this.cellsList.selectByIndex(0, true);
+                    rec && this.cellsList.scrollToRecord(rec);
+                }
+            } else {
+                var $first = (this.filtersMenu.menuRoot || this.filtersMenu.cmpEl).find('> li:not(.divider):not(.disabled):visible > a').first();
+                // moving straight from the search field to a menu link lets the sheet take the focus back
+                this.input.$el.find('input').is(':focus') && this.input.$el.find('input').blur();
+                $first.focus();
             }
         },
 
