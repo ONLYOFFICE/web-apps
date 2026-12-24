@@ -91,6 +91,7 @@ define([
                 matchCase: false,
                 matchWord: false,
                 useRegExp: false,
+                searchMode: 0,
                 isHighlightedResults: false,
                 isContentChanged: false
             };
@@ -120,6 +121,10 @@ define([
         },
 
         checkPunctuation: function (text) {
+            if (this._state.searchMode) {
+                this.view.chMatchWord.setDisabled(true);
+                return;
+            }
             if (!!text) {
                 var isPunctuation = false;
                 for (var l = 0; l < text.length; l++) {
@@ -142,6 +147,36 @@ define([
             }
         },
 
+        createSearchSettings: function (text) {
+            var searchSettings = new AscCommon.CSearchSettings();
+            searchSettings.put_Text(text !== undefined ? text : this._state.searchText);
+            searchSettings.put_MatchCase(this._state.matchCase);
+            searchSettings.put_WholeWords(this._state.searchMode ? false : this._state.matchWord);
+            searchSettings.put_SearchMode(this._state.searchMode || 0);
+            return searchSettings;
+        },
+
+        validatePattern: function (text) {
+            if (!this._state.searchMode || !this.api || !this.api.asc_ValidateSearchPattern)
+                return true;
+            var error = this.api.asc_ValidateSearchPattern(text, this._state.searchMode);
+            if (error) {
+                var me = this;
+                setTimeout(function () {
+                    Common.UI.warning({
+                        title: me.notcriticalErrorTitle,
+                        msg: Common.Utils.String.format(me.warnInvalidPattern, String(error)),
+                        buttons: ['ok'],
+                        callback: function () {
+                            me.view && me.view.focus();
+                        }
+                    });
+                }, 1);
+                return false;
+            }
+            return true;
+        },
+
         onChangeSearchOption: function (option, checked) {
             switch (option) {
                 case 'case-sensitive':
@@ -152,6 +187,16 @@ define([
                     break;
                 case 'regexp':
                     this._state.useRegExp = checked;
+                    break;
+                case 'search-mode':
+                    this._state.searchMode = checked || 0;
+                    if (this.view && this.view.chMatchWord) {
+                        this.view.chMatchWord.setDisabled(!!this._state.searchMode);
+                        if (this._state.searchMode) {
+                            this.view.chMatchWord.setValue(false, true);
+                            this._state.matchWord = false;
+                        }
+                    }
                     break;
             }
             if (this._state.searchText) {
@@ -196,16 +241,18 @@ define([
         },
 
         onQuerySearch: function (d, noUpdate) {
+            if (!this.validatePattern(this._state.searchText)) {
+                this.removeResultItems();
+                return false;
+            }
+
             var update = !noUpdate || this._state.isContentChanged;
             this._state.isContentChanged = false;
             this.searchTimer && clearInterval(this.searchTimer);
             this.searchTimer = undefined;
             update && this.hideResults();
 
-            var searchSettings = new AscCommon.CSearchSettings();
-            searchSettings.put_Text(this._state.searchText);
-            searchSettings.put_MatchCase(this._state.matchCase);
-            searchSettings.put_WholeWords(this._state.matchWord);
+            var searchSettings = this.createSearchSettings();
             if (!this.api.asc_findText(searchSettings, d != 'back')) {
                 this.resultItems = [];
                 this.view.updateResultsNumber(undefined, 0);
@@ -227,8 +274,11 @@ define([
 
         onQueryReplace: function(textSearch, textReplace) {
             if (textSearch !== '') {
+                if (!this.validatePattern(textSearch))
+                    return;
+
                 var me = this;
-                var str = this.api.asc_GetErrorForReplaceString(textReplace);
+                var str = this._state.searchMode ? null : this.api.asc_GetErrorForReplaceString(textReplace);
                 if (str) {
                     setTimeout(function() {
                         Common.UI.warning({
@@ -243,10 +293,7 @@ define([
                     return;
                 }
 
-                var searchSettings = new AscCommon.CSearchSettings();
-                searchSettings.put_Text(textSearch);
-                searchSettings.put_MatchCase(this._state.matchCase);
-                searchSettings.put_WholeWords(this._state.matchWord);
+                var searchSettings = this.createSearchSettings(textSearch);
                 if (!this.api.asc_replaceText(searchSettings, textReplace, false)) {
                     this.removeResultItems();
                 }
@@ -255,8 +302,11 @@ define([
 
         onQueryReplaceAll: function(textSearch, textReplace) {
             if (textSearch !== '') {
+                if (!this.validatePattern(textSearch))
+                    return;
+
                 var me = this;
-                var str = this.api.asc_GetErrorForReplaceString(textReplace);
+                var str = this._state.searchMode ? null : this.api.asc_GetErrorForReplaceString(textReplace);
                 if (str) {
                     setTimeout(function() {
                         Common.UI.warning({
@@ -271,10 +321,7 @@ define([
                     return;
                 }
 
-                var searchSettings = new AscCommon.CSearchSettings();
-                searchSettings.put_Text(textSearch);
-                searchSettings.put_MatchCase(this._state.matchCase);
-                searchSettings.put_WholeWords(this._state.matchWord);
+                var searchSettings = this.createSearchSettings(textSearch);
                 this.api.asc_replaceText(searchSettings, textReplace, true);
 
                 this.removeResultItems('replace-all');
@@ -504,6 +551,7 @@ define([
 
         notcriticalErrorTitle: 'Warning',
         warnReplaceString: '{0} is not a valid special character for the Replace With box.',
+        warnInvalidPattern: 'Invalid search pattern: {0}',
         textReplaceSuccess: 'Search has been done. {0} occurrences have been replaced',
         textReplaceSkipped: 'The replacement has been made. {0} occurrences were skipped.',
         textNoTextFound: 'The data you have been searching for could not be found. Please adjust your search options.'

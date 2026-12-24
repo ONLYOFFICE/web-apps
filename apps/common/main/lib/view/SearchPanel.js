@@ -175,6 +175,29 @@ define([
                     me.fireEvent('search:options', ['match-word', field.getValue() === 'checked']);
                 });
 
+                if (!window.SSE && !this.options.hideAdvancedSearch && !this.hideAdvancedSearch) {
+                    this.cmbSearchMode = new Common.UI.ComboBox({
+                        el: $('#search-adv-mode'),
+                        menuStyle: 'min-width: 100%;',
+                        style: 'width: 219px;',
+                        editable: false,
+                        cls: 'input-group-nr',
+                        data: [
+                            { value: 0, displayValue: this.textSearchModeNormal },
+                            { value: 1, displayValue: this.textSearchModeWildcard },
+                            { value: 2, displayValue: this.textSearchModeRegExp }
+                        ],
+                        dataHint: '1',
+                        dataHintDirection: 'left',
+                        dataHintOffset: 'small'
+                    }).on('selected', function(combo, record) {
+                        me.fireEvent('search:options', ['search-mode', record.value]);
+                    });
+                    this.cmbSearchMode.setValue(0);
+                } else {
+                    this.$el.find('.advanced-search-mode').hide();
+                }
+
                 this.buttonClose = new Common.UI.Button({
                     parentEl: $('#search-btn-close', this.$el),
                     cls: 'btn-toolbar',
@@ -464,8 +487,15 @@ define([
             return {
                 textsearch: this.inputText.getValue(),
                 matchcase: this.chCaseSensitive.checked,
-                matchword: this.chMatchWord.checked
+                matchword: this.chMatchWord.checked,
+                searchmode: this.cmbSearchMode ? this.cmbSearchMode.getValue() : 0
             };
+        },
+
+        setSearchModeValue: function(nMode) {
+            if (this.cmbSearchMode) {
+                this.cmbSearchMode.setValue(nMode || 0);
+            }
         },
 
         expandSearchOptions: function () {
@@ -514,6 +544,10 @@ define([
         textReplaceWith: 'Replace with',
         textCaseSensitive: 'Case sensitive',
         textMatchUsingRegExp: 'Match using regular expressions',
+        textSearchMode: 'Search mode',
+        textSearchModeNormal: 'Text',
+        textSearchModeWildcard: 'Wildcards (Word)',
+        textSearchModeRegExp: 'Regular expression',
         textWholeWords: 'Whole words only',
         textWithin: 'Within',
         textSelectDataRange: 'Select Data range',
