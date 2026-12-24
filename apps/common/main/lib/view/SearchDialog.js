@@ -127,17 +127,28 @@
                 checkable   : true
             });
 
+            this.miWildcards = new Common.UI.MenuItem({
+                caption     : this.textUseWildcards,
+                checkable   : true
+            });
+
+            this.miUseRegExp = new Common.UI.MenuItem({
+                caption     : this.textUseRegExp,
+                checkable   : true
+            });
+
+            var menuItems = [this.miMatchCase, this.miMatchWord, this.miHighlight];
+            if (!window.SSE && !this.options.hideAdvancedSearch) {
+                menuItems.push(this.miWildcards, this.miUseRegExp);
+            }
+
             this.btnOptions = new Common.UI.Button({
                 id          : 'search-btn-options',
                 cls         : 'btn-toolbar',
                 iconCls     : 'toolbar__icon btn-settings',
 //                hint        : me.tipMerge,
                 menu        : new Common.UI.Menu({
-                    items   : [
-                        this.miMatchCase,
-                        this.miMatchWord,
-                        this.miHighlight
-                    ]
+                    items   : menuItems
                 })
             });
 
@@ -161,6 +172,14 @@
             this.lblReplace = this.$window.find('#search-label-replace');
 
             this.miHighlight.on('toggle', _.bind(this.onHighlight, this));
+            if (this.miWildcards) {
+                this.miWildcards.on('toggle', _.bind(function(item, checked) {
+                    if (checked && this.miUseRegExp.checked) this.miUseRegExp.setChecked(false, true);
+                }, this));
+                this.miUseRegExp.on('toggle', _.bind(function(item, checked) {
+                    if (checked && this.miWildcards.checked) this.miWildcards.setChecked(false, true);
+                }, this));
+            }
 
             this.$window.find('.btn[result=back]').on('click', _.bind(this.onBtnClick, this, 'back'));
             this.$window.find('.btn[result=next]').on('click', _.bind(this.onBtnClick, this, 'next'));
@@ -229,7 +248,8 @@
                 textreplace : this.txtReplace.val(),
                 matchcase   : this.miMatchCase.checked,
                 matchword   : this.miMatchWord.checked,
-                highlight   : this.miHighlight.checked
+                highlight   : this.miHighlight.checked,
+                searchmode  : this.getSearchMode()
             };
             this.fireEvent('search:'+action, [this, opts]);
         },
@@ -303,7 +323,14 @@
             return {
                 textsearch: this.txtSearch.val(),
                 matchcase: this.miMatchCase.checked,
-                matchword: this.miMatchWord.checked };
+                matchword: this.miMatchWord.checked,
+                searchmode: this.getSearchMode() };
+        },
+
+        getSearchMode: function() {
+            if (this.miWildcards && this.miWildcards.checked) return 1;
+            if (this.miUseRegExp && this.miUseRegExp.checked) return 2;
+            return 0;
         },
 
         textTitle           : 'Search & Replace',
@@ -313,6 +340,8 @@
         textMatchCase       : 'Case sensitive',
         textWholeWords      : 'Whole words only',
         textHighlight       : 'Highlight results',
+        textUseWildcards    : 'Use wildcards (Word)',
+        textUseRegExp       : 'Use regular expressions',
         textReplaceDef      : 'Enter the replacement text',
         textSearchStart     : 'Enter text for search',
         txtBtnHideReplace   : 'Hide Replace'
