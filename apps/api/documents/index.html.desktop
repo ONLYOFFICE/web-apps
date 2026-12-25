@@ -113,11 +113,24 @@
                     },
                     mode            : urlParams["mode"] || 'edit',
                     lang            : urlParams["lang"] || 'en',
+                    region          : getRegion(urlParams),
                     createUrl       : 'desktop://create.new',
                     user: {
                         id: urlParams["userid"] || urlParams["username"] || 'uid-901', name: urlParams["username"] || 'Chuk.Gek'
                     }
                 };
+            }
+
+            // The interface language has fewer variants than the system locale ("es-ES" is used for "es_MX"),
+            // so take the country for the default regional settings from the system
+            function getRegion(urlParams) {
+                const country = urlParams["location"];
+                if (!/^[a-z]{2}$/i.test(country) || /^en$/i.test(country)) // 'EN' or 'unknown' - not detected
+                    return undefined;
+
+                const region = (urlParams["lang"] || 'en').split(/[\-_]/)[0] + '-' + country;
+                // the editors have no regional data for them, use the region of the language
+                return /^(ar-ma|nl-be|ro-md|ur-in)$/i.test(region) ? undefined : region;
             }
 
             // Mobile version
